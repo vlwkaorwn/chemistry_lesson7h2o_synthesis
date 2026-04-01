@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>화학 반응의 법칙 — 수소 + 산소 → 수증기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;background:#f8f7f4;display:flex;justify-content:center;padding:2rem 1rem;min-height:100vh}
+#app{width:100%;max-width:640px;min-height:580px;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;padding:1.5rem;transition:opacity 0.4s,transform 0.4s;display:flex;flex-direction:column;align-items:center}
+.screen.hidden{opacity:0;pointer-events:none;transform:translateY(18px)}
+.screen.visible{opacity:1;pointer-events:all;transform:translateY(0)}
+.title-badge{font-size:11px;font-weight:500;letter-spacing:0.08em;color:#5F5E5A;border:0.5px solid #B4B2A9;border-radius:20px;padding:3px 12px;margin-bottom:0.9rem}
+.step-label{font-size:13px;color:#5F5E5A;margin-bottom:0.6rem;text-align:center}
+
+/* ── 화학 반응식 공통 ── */
+.rxn-wrap{background:#f1efe8;border:0.5px solid #D3D1C7;border-radius:12px;padding:0.9rem 1.8rem;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;margin-bottom:0.6rem;min-height:64px;flex-wrap:nowrap;width:100%}
+/* 화학식 표기: 원소기호+아래첨자를 inline으로 */
+.cf{display:inline-flex;align-items:baseline;font-size:20px;font-weight:500;color:#2C2C2A;line-height:1}
+.cf sub{font-size:12px;line-height:1;vertical-align:sub}
+.coef{font-size:20px;font-weight:500;color:#2C2C2A}
+.coef.hi{color:#185FA5}
+.rxn-plus{font-size:17px;color:#888780;padding:0 2px}
+.rxn-arrow{font-size:20px;color:#888780;padding:0 4px}
+
+.hint-row{font-size:12px;color:#888780;margin-bottom:0.8rem;text-align:center}
+
+/* ── Step 1 substances ── */
+.substance{cursor:pointer;padding:4px 10px;border-radius:6px;transition:background 0.2s;font-size:20px;font-weight:500;color:#2C2C2A;border:0.5px dashed #B4B2A9}
+.substance:hover{background:#e8e6e0}
+.substance.solved{color:#185FA5;border:none;cursor:default}
+.substance.solved:hover{background:transparent}
+.substance.error{color:#A32D2D !important;border-color:#E24B4A !important}
+
+/* ── popup ── */
+.choices-popup{position:fixed;background:#fff;border:0.5px solid #888780;border-radius:12px;padding:0.6rem;display:grid;grid-template-columns:repeat(5,1fr);gap:5px;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.10)}
+.choice-btn{border:0.5px solid #B4B2A9;background:#fff;border-radius:6px;padding:6px 3px;cursor:pointer;font-size:13px;font-family:inherit;text-align:center;transition:background 0.15s;color:#2C2C2A}
+.choice-btn:hover{background:#f1efe8}
+.choice-btn sub{font-size:9px;vertical-align:sub;line-height:1}
+
+/* ── Step 2 coef input ── */
+.coef-input{width:34px;height:32px;border:0.5px solid #B4B2A9;border-radius:6px;text-align:center;font-size:18px;font-weight:500;background:#fff;color:#2C2C2A;font-family:inherit}
+.coef-input.error{border-color:#E24B4A;color:#A32D2D}
+.coef-input.ok{border-color:#1D9E75;color:#0F6E56}
+
+/* ── buttons ── */
+.check-btn{background:#f1efe8;border:0.5px solid #888780;border-radius:20px;padding:7px 22px;font-size:13px;cursor:pointer;font-family:inherit;color:#2C2C2A;transition:background 0.15s;margin-top:0.4rem}
+.check-btn:hover{background:#D3D1C7}
+.msg{font-size:12px;margin-top:0.35rem;min-height:15px;text-align:center}
+.msg.err{color:#A32D2D}
+.msg.ok{color:#0F6E56}
+
+/* ── particles ── */
+.particle-area{width:100%;display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:10px;flex-wrap:nowrap;margin-top:0.5rem}
+.side-label{font-size:10px;color:#5F5E5A;text-align:center;margin-bottom:3px}
+.mol-mass{font-size:10px;color:#5F5E5A;font-weight:500;text-align:center;margin-top:2px}
+
+/* ── Step 3 mass inputs ── */
+.mass-row{display:flex;flex-direction:row;gap:10px;align-items:center;flex-wrap:nowrap;justify-content:center;margin-top:0.5rem}
+.mass-input{width:50px;height:28px;border:0.5px solid #B4B2A9;border-radius:6px;text-align:center;font-size:13px;background:#fff;color:#2C2C2A;font-family:inherit}
+.mass-input.error{border-color:#E24B4A;color:#A32D2D}
+.mass-input.ok{border-color:#1D9E75;color:#0F6E56}
+/* mass label: 계수+화학식 같은 크기 */
+.mass-lbl{font-size:14px;font-weight:500;color:#2C2C2A;display:inline-flex;align-items:baseline;line-height:1}
+.mass-lbl sub{font-size:9px;vertical-align:sub;line-height:1}
+
+/* ── Step 4 law ── */
+.law-btns{display:flex;gap:7px;margin-top:0.8rem;flex-wrap:wrap;justify-content:center}
+.law-btn{border:0.5px solid #888780;background:#fff;border-radius:20px;padding:6px 16px;font-size:13px;cursor:pointer;font-family:inherit;color:#2C2C2A;transition:background 0.2s}
+.law-btn:hover{background:#f1efe8}
+.law-btn.active{background:#1D9E75;color:#E1F5EE;border-color:#1D9E75}
+.law-panel{margin-top:0.6rem;width:100%;max-width:500px;background:#f1efe8;border:0.5px solid #D3D1C7;border-radius:12px;padding:0.9rem;font-size:13px;color:#2C2C2A;line-height:1.7;animation:fadeIn 0.3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.eq-line{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;font-size:14px;margin:3px 0}
+.eq-val{font-weight:500;color:#185FA5}
+.ratio-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:5px}
+.ratio-table td,.ratio-table th{padding:4px 8px;border:0.5px solid #D3D1C7;text-align:center}
+.ratio-table th{background:#e8e6e0;color:#5F5E5A;font-weight:500}
+.gas-choice{border:0.5px solid #B4B2A9;background:#fff;border-radius:20px;padding:6px 16px;cursor:pointer;font-size:13px;font-family:inherit;color:#2C2C2A;transition:background 0.15s}
+.gas-choice:hover{background:#f1efe8}
+/* vol box */
+.vol-box{width:32px;height:32px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500}
+.vol-box sub{font-size:7px;vertical-align:sub;line-height:1}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- S1 -->
+<div id="s1" class="screen visible">
+  <div class="title-badge">1단계 · 화학식 선택</div>
+  <div class="step-label">물질 이름을 클릭해서 알맞은 화학식을 고르세요</div>
+  <div class="rxn-wrap">
+    <span class="substance clickable" id="sp-h2"  onclick="openChoice('h2',event)">수소</span>
+    <span class="rxn-plus">+</span>
+    <span class="substance clickable" id="sp-o2"  onclick="openChoice('o2',event)">산소</span>
+    <span class="rxn-arrow">→</span>
+    <span class="substance clickable" id="sp-h2o" onclick="openChoice('h2o',event)">수증기</span>
+  </div>
+  <div class="hint-row">반응물: 수소, 산소 &nbsp;/&nbsp; 생성물: 수증기</div>
+  <button class="check-btn" onclick="checkStep1()">정답 확인</button>
+  <div class="msg" id="msg1"></div>
+</div>
+
+<!-- popup -->
+<div class="choices-popup" id="popup" style="display:none">
+  <button class="choice-btn" onclick="pick(0)"></button>
+  <button class="choice-btn" onclick="pick(1)"></button>
+  <button class="choice-btn" onclick="pick(2)"></button>
+  <button class="choice-btn" onclick="pick(3)"></button>
+  <button class="choice-btn" onclick="pick(4)"></button>
+</div>
+
+<!-- S2 -->
+<div id="s2" class="screen hidden">
+  <div class="title-badge">2단계 · 계수 붙이기</div>
+  <div class="step-label">각 화학식 앞 빈칸에 알맞은 계수를 입력하세요</div>
+  <div class="rxn-wrap">
+    <input class="coef-input" id="c-h2"  type="number" min="1" max="9" placeholder="?">
+    <span class="cf" id="lbl-h2">H<sub>2</sub></span>
+    <span class="rxn-plus">+</span>
+    <input class="coef-input" id="c-o2"  type="number" min="1" max="9" placeholder="?">
+    <span class="cf" id="lbl-o2">O<sub>2</sub></span>
+    <span class="rxn-arrow">→</span>
+    <input class="coef-input" id="c-h2o" type="number" min="1" max="9" placeholder="?">
+    <span class="cf" id="lbl-h2o">H<sub>2</sub>O</span>
+  </div>
+  <div class="hint-row">계수가 1인 경우에도 숫자 1을 입력하세요</div>
+  <button class="check-btn" onclick="checkStep2()">정답 확인</button>
+  <div class="msg" id="msg2"></div>
+</div>
+
+<!-- S3 -->
+<div id="s3" class="screen hidden">
+  <div class="title-badge">3단계 · 질량 계산</div>
+  <div class="step-label">입자 모형을 보고 각 물질의 질량을 계산하세요</div>
+  <div class="rxn-wrap" id="rxn3">
+    <span class="coef">2</span><span class="cf">H<sub>2</sub></span>
+    <span class="rxn-plus">+</span>
+    <span class="cf">O<sub>2</sub></span>
+    <span class="rxn-arrow">→</span>
+    <span class="coef">2</span><span class="cf">H<sub>2</sub>O</span>
+  </div>
+  <div style="font-size:11px;color:#5F5E5A;margin-bottom:4px">H 원자 1개 = 1 &nbsp;/&nbsp; O 원자 1개 = 16 (상대적 질량)</div>
+  <div class="particle-area" id="pa3"></div>
+  <div class="mass-row" id="mass-row"></div>
+  <button class="check-btn" onclick="checkStep3()" style="margin-top:0.4rem">정답 확인</button>
+  <div class="msg" id="msg3"></div>
+</div>
+
+<!-- S4 -->
+<div id="s4" class="screen hidden">
+  <div class="title-badge">4단계 · 법칙 확인</div>
+  <div class="step-label">버튼을 눌러 세 가지 법칙을 하나씩 확인해보세요</div>
+  <div class="rxn-wrap" id="rxn4">
+    <span class="coef">2</span><span class="cf">H<sub>2</sub></span>
+    <span class="rxn-plus">+</span>
+    <span class="cf">O<sub>2</sub></span>
+    <span class="rxn-arrow">→</span>
+    <span class="coef">2</span><span class="cf">H<sub>2</sub>O</span>
+  </div>
+  <div class="particle-area" id="pa4"></div>
+  <div class="law-btns">
+    <button class="law-btn" id="lb1" onclick="showLaw(1)">질량 보존 법칙</button>
+    <button class="law-btn" id="lb2" onclick="showLaw(2)">일정 성분비 법칙</button>
+    <button class="law-btn" id="lb3" onclick="showLaw(3)">기체 반응 법칙</button>
+  </div>
+  <div class="law-panel" id="law-panel" style="display:none"></div>
+</div>
+
+</div>
+
+<script>
+const CHOICES={
+  h2: {ans:'H₂', list:['H','H₂','H₂O','HO','H₃']},
+  o2: {ans:'O₂', list:['O','O₂','O₃','OH','CO₂']},
+  h2o:{ans:'H₂O',list:['H₂O','HO','H₂O₂','OH','H₃O']}
+};
+const COEFS={h2:2,o2:1,h2o:2};
+const MW={h2:2,o2:32,h2o:18};
+const ATOM={
+  H:{r:9, fill:'#B5D4F4',stroke:'#185FA5',tf:'#0C447C'},
+  O:{r:14,fill:'#F5C4B3',stroke:'#993C1D',tf:'#712B13'}
+};
+const MOL_CFG={
+  h2: {w:46,h:36,atoms:[{el:'H',x:12,y:18},{el:'H',x:34,y:18}],bonds:[[0,1]]},
+  o2: {w:56,h:42,atoms:[{el:'O',x:14,y:21},{el:'O',x:42,y:21}],bonds:[[0,1]]},
+  h2o:{w:56,h:50,atoms:[{el:'O',x:28,y:16},{el:'H',x:10,y:38},{el:'H',x:46,y:38}],bonds:[[0,1],[0,2]]}
+};
+const solved={h2:null,o2:null,h2o:null};
+let curTarget=null;
+
+function subHTML(str){
+  return str.replace(/(\d+)/g,'<sub>$1</sub>');
+}
+
+function makeMolSVG(key){
+  const cfg=MOL_CFG[key];
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('width',cfg.w);svg.setAttribute('height',cfg.h);
+  svg.setAttribute('viewBox',`0 0 ${cfg.w} ${cfg.h}`);
+  cfg.bonds.forEach(b=>{
+    const a=cfg.atoms[b[0]],bb=cfg.atoms[b[1]];
+    const line=document.createElementNS(ns,'line');
+    line.setAttribute('x1',a.x);line.setAttribute('y1',a.y);
+    line.setAttribute('x2',bb.x);line.setAttribute('y2',bb.y);
+    line.setAttribute('stroke','#888780');line.setAttribute('stroke-width','2');
+    svg.appendChild(line);
+  });
+  cfg.atoms.forEach(a=>{
+    const ac=ATOM[a.el];
+    const c=document.createElementNS(ns,'circle');
+    c.setAttribute('cx',a.x);c.setAttribute('cy',a.y);c.setAttribute('r',ac.r);
+    c.setAttribute('fill',ac.fill);c.setAttribute('stroke',ac.stroke);c.setAttribute('stroke-width','1.2');
+    svg.appendChild(c);
+    const t=document.createElementNS(ns,'text');
+    t.setAttribute('x',a.x);t.setAttribute('y',a.y+4);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('font-size',ac.r<12?'8':'10');
+    t.setAttribute('font-weight','500');
+    t.setAttribute('fill',ac.tf);
+    t.setAttribute('font-family','inherit');
+    t.textContent=a.el;svg.appendChild(t);
+  });
+  return svg;
+}
+
+function makeMolWrap(key,showMass,boxMode){
+  const outer=document.createElement('div');
+  outer.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px';
+  if(boxMode){
+    const box=document.createElement('div');
+    box.style.cssText='border:0.5px solid #888780;border-radius:5px;padding:5px;display:flex;align-items:center;justify-content:center';
+    box.appendChild(makeMolSVG(key));
+    outer.appendChild(box);
+  } else {
+    outer.appendChild(makeMolSVG(key));
+  }
+  if(showMass){
+    const lbl=document.createElement('div');
+    lbl.className='mol-mass';lbl.textContent=MW[key];
+    outer.appendChild(lbl);
+  }
+  return outer;
+}
+
+function buildParticles(pid,boxMode,showMass){
+  const container=document.getElementById(pid);
+  container.innerHTML='';
+  const sides=[
+    {label:'반응물',items:[{key:'h2',n:2},{key:'o2',n:1}]},
+    {label:'생성물',items:[{key:'h2o',n:2}]}
+  ];
+  sides.forEach((side,si)=>{
+    const sg=document.createElement('div');
+    sg.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px';
+    const sl=document.createElement('div');sl.className='side-label';sl.textContent=side.label;
+    sg.appendChild(sl);
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center';
+    side.items.forEach((item,idx)=>{
+      if(idx>0){const p=document.createElement('span');p.className='rxn-plus';p.textContent='+';row.appendChild(p);}
+      const mg=document.createElement('div');
+      mg.style.cssText='display:flex;gap:4px;align-items:center;justify-content:center';
+      for(let m=0;m<item.n;m++) mg.appendChild(makeMolWrap(item.key,showMass,boxMode));
+      row.appendChild(mg);
+    });
+    sg.appendChild(row);
+    container.appendChild(sg);
+    if(si===0){
+      const arr=document.createElement('div');
+      arr.style.cssText='font-size:22px;color:#888780;align-self:center;padding-top:14px';
+      arr.textContent='→';container.appendChild(arr);
+    }
+  });
+}
+
+/* ── Step 1 ── */
+function openChoice(key,e){
+  curTarget=key;
+  const pop=document.getElementById('popup');
+  const btns=pop.querySelectorAll('.choice-btn');
+  CHOICES[key].list.forEach((c,i)=>{btns[i].innerHTML=subHTML(c);});
+  const rect=e.target.getBoundingClientRect();
+  pop.style.display='grid';
+  pop.style.left=Math.max(4,rect.left-10)+'px';
+  pop.style.top=(rect.bottom+window.scrollY+6)+'px';
+}
+function pick(i){
+  if(!curTarget)return;
+  const key=curTarget;
+  solved[key]=CHOICES[key].list[i];
+  const el=document.getElementById('sp-'+key);
+  el.innerHTML=subHTML(solved[key]);
+  el.classList.remove('error');
+  document.getElementById('popup').style.display='none';
+  curTarget=null;
+}
+document.addEventListener('click',e=>{
+  const pop=document.getElementById('popup');
+  if(!pop.contains(e.target)&&!e.target.classList.contains('substance')&&!e.target.closest('.substance'))
+    pop.style.display='none';
+});
+function checkStep1(){
+  const correct={h2:'H₂',o2:'O₂',h2o:'H₂O'};
+  let ok=true;
+  ['h2','o2','h2o'].forEach(k=>{
+    const el=document.getElementById('sp-'+k);
+    if(solved[k]!==correct[k]){ok=false;el.classList.add('error');}
+    else el.classList.remove('error');
+  });
+  if(!ok){showMsg('msg1','틀린 화학식이 있어요. 빨간색 물질을 다시 클릭해 보세요.','err');return;}
+  showMsg('msg1','정답이에요!','ok');
+  setTimeout(()=>go('s1','s2'),650);
+}
+
+/* ── Step 2 ── */
+function checkStep2(){
+  let ok=true;
+  ['h2','o2','h2o'].forEach(k=>{
+    const inp=document.getElementById('c-'+k);
+    if(parseInt(inp.value)!==COEFS[k]){ok=false;inp.classList.add('error');inp.classList.remove('ok');}
+    else{inp.classList.remove('error');inp.classList.add('ok');}
+  });
+  if(!ok){showMsg('msg2','틀린 계수가 있어요. 다시 확인해보세요.','err');return;}
+  showMsg('msg2','정답이에요!','ok');
+  setTimeout(()=>{buildParticles('pa3',false,true);buildMassInputs();go('s2','s3');},650);
+}
+
+/* ── Step 3 ── */
+function buildMassInputs(){
+  const mr=document.getElementById('mass-row');mr.innerHTML='';
+  const items=[
+    {key:'h2', labelHTML:'2H<sub>2</sub>', ans:4},
+    {key:'o2', labelHTML:'O<sub>2</sub>',  ans:32},
+    {key:'h2o',labelHTML:'2H<sub>2</sub>O',ans:36}
+  ];
+  const sides=[{title:'반응물',idxs:[0,1]},{title:'생성물',idxs:[2]}];
+  sides.forEach((s,si)=>{
+    const g=document.createElement('div');
+    g.style.cssText='display:flex;flex-direction:column;align-items:center;gap:5px';
+    const sl=document.createElement('div');
+    sl.style.cssText='font-size:11px;color:#5F5E5A';sl.textContent=s.title;
+    g.appendChild(sl);
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:8px;align-items:center';
+    s.idxs.forEach((idx,ii)=>{
+      if(ii>0){const p=document.createElement('span');p.style.cssText='color:#888780;font-size:14px';p.textContent='+';row.appendChild(p);}
+      const it=items[idx];
+      const col=document.createElement('div');
+      col.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px';
+      const lbl=document.createElement('div');
+      lbl.className='mass-lbl';lbl.innerHTML=it.labelHTML;
+      const inp=document.createElement('input');
+      inp.type='number';inp.className='mass-input';inp.id='mi-'+it.key;
+      inp.placeholder='?';inp.dataset.ans=it.ans;
+      col.appendChild(lbl);col.appendChild(inp);row.appendChild(col);
+    });
+    g.appendChild(row);mr.appendChild(g);
+    if(si===0){const arr=document.createElement('div');arr.style.cssText='font-size:20px;color:#888780;align-self:center';arr.textContent='→';mr.appendChild(arr);}
+  });
+}
+function checkStep3(){
+  const checks=[{key:'h2',ans:4},{key:'o2',ans:32},{key:'h2o',ans:36}];
+  let ok=true;
+  checks.forEach(c=>{
+    const inp=document.getElementById('mi-'+c.key);
+    if(!inp)return;
+    if(parseInt(inp.value)!==c.ans){ok=false;inp.classList.add('error');inp.classList.remove('ok');}
+    else{inp.classList.remove('error');inp.classList.add('ok');}
+  });
+  if(!ok){showMsg('msg3','틀린 값이 있어요. 다시 계산해 보세요.','err');return;}
+  showMsg('msg3','정답이에요!','ok');
+  setTimeout(()=>{buildParticles('pa4',false,false);go('s3','s4');},650);
+}
+
+/* ── Step 4 ── */
+function showLaw(n){
+  document.querySelectorAll('.law-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('lb'+n).classList.add('active');
+  const panel=document.getElementById('law-panel');
+  panel.style.display='block';
+  if(n===1){
+    panel.innerHTML=`
+      <div style="font-size:12px;color:#5F5E5A;font-weight:500;margin-bottom:6px">⚖ 질량 보존 법칙</div>
+      <div class="eq-line">반응물 총 질량 <span style="color:#888780;margin:0 4px">=</span> 생성물 총 질량</div>
+      <div class="eq-line" style="margin-top:6px">
+        <span class="eq-val">( 4 + 32 ) = 36</span>
+        <span style="color:#888780;margin:0 6px">→</span>
+        <span class="eq-val">36 = 36 ✓</span>
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:#5F5E5A">화학 반응 전후 물질의 총 질량은 항상 같습니다.</div>`;
+  } else if(n===2){
+    panel.innerHTML=`
+      <div style="font-size:12px;color:#5F5E5A;font-weight:500;margin-bottom:6px">📐 일정 성분비 법칙</div>
+      <table class="ratio-table">
+        <tr><th>물질</th><th>질량</th><th>질량비</th></tr>
+        <tr><td>H<sub>2</sub> (수소)</td><td>4</td><td rowspan="3" style="vertical-align:middle;line-height:1.9">수소 : 산소 : 수증기<br><b style="color:#185FA5">= 4 : 32 : 36</b><br>= 1 : 8 : 9</td></tr>
+        <tr><td>O<sub>2</sub> (산소)</td><td>32</td></tr>
+        <tr><td>H<sub>2</sub>O (수증기)</td><td>36</td></tr>
+      </table>
+      <div style="margin-top:8px;font-size:12px;color:#5F5E5A">수증기를 이루는 수소와 산소의 질량비는 항상 <b style="color:#185FA5">1 : 8</b>로 일정합니다.</div>`;
+  } else {
+    showGasQuestion(panel);
+  }
+}
+
+function showGasQuestion(panel){
+  panel.innerHTML=`
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="font-size:12px;font-weight:500;color:#5F5E5A">💨 기체 반응 법칙</div>
+      <div style="font-size:13px;text-align:center;color:#2C2C2A">이 반응에 기체 반응 법칙을 적용할 수 있을까요?</div>
+      <div style="font-size:11px;color:#5F5E5A;text-align:center">반응물과 생성물이 모두 기체인 경우에만 적용할 수 있어요</div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="gas-choice" onclick="answerGas(true)">적용할 수 있다</button>
+        <button class="gas-choice" onclick="answerGas(false)">적용할 수 없다</button>
+      </div>
+    </div>`;
+}
+
+function answerGas(yes){
+  const panel=document.getElementById('law-panel');
+  if(!yes){
+    panel.innerHTML=`
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="color:#A32D2D;font-size:13px;text-align:center">아쉽지만 틀렸어요!<br>수소, 산소, 수증기는 모두 기체이므로<br>기체 반응 법칙을 <b>적용할 수 있어요.</b></div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <button class="gas-choice" onclick="answerGas(true)">적용할 수 있다</button>
+          <button class="gas-choice" onclick="answerGas(false)">적용할 수 없다</button>
+        </div>
+      </div>`;
+    return;
+  }
+  buildParticles('pa4',true,false);
+  // 계수 파란색 강조
+  document.getElementById('rxn4').innerHTML=`
+    <span class="coef hi">2</span><span class="cf">H<sub>2</sub></span>
+    <span class="rxn-plus">+</span>
+    <span class="cf">O<sub>2</sub></span>
+    <span class="rxn-arrow">→</span>
+    <span class="coef hi">2</span><span class="cf">H<sub>2</sub>O</span>`;
+
+  // 네모칸 + 부피·입자수 표기
+  const pa4=document.getElementById('pa4');
+  const annot=document.createElement('div');
+  annot.style.cssText='display:flex;gap:0;align-items:flex-start;justify-content:center;width:100%;flex-wrap:wrap;margin-top:6px';
+  const its=[
+    {n:2,color:'#185FA5',bg:'#E6F1FB',html:'H<sub>2</sub>'},
+    {n:1,color:'#993C1D',bg:'#FAECE7',html:'O<sub>2</sub>'},
+    {n:2,color:'#3B6D11',bg:'#EAF3DE',html:'H<sub>2</sub>O'}
+  ];
+  const seps=[null,'+','→'];
+  its.forEach((it,idx)=>{
+    if(idx>0){
+      const sep=document.createElement('div');
+      sep.style.cssText='font-size:16px;color:#888780;padding:14px 6px 0';
+      sep.textContent=seps[idx];annot.appendChild(sep);
+    }
+    const g=document.createElement('div');
+    g.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px';
+    const boxes=document.createElement('div');
+    boxes.style.cssText='display:flex;gap:3px';
+    for(let i=0;i<it.n;i++){
+      const b=document.createElement('div');
+      b.className='vol-box';
+      b.style.cssText=`border:0.5px solid ${it.color};background:${it.bg};color:${it.color}`;
+      b.innerHTML=it.html;boxes.appendChild(b);
+    }
+    const cnt=document.createElement('div');
+    cnt.style.cssText=`font-size:11px;font-weight:500;color:${it.color};text-align:center`;
+    cnt.textContent=it.n+'개';
+    g.appendChild(boxes);g.appendChild(cnt);annot.appendChild(g);
+  });
+  pa4.appendChild(annot);
+
+  panel.innerHTML=`
+    <div style="font-size:12px;color:#5F5E5A;font-weight:500;margin-bottom:6px">💨 기체 반응 법칙</div>
+    <div style="font-size:13px;color:#2C2C2A;text-align:center;margin-bottom:8px">
+      부피비 <b style="color:#185FA5">= 입자수비 = 계수비</b>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px">
+      <div style="text-align:center"><div style="font-size:10px;color:#5F5E5A">부피비</div><div style="font-weight:500;color:#185FA5">2 : 1 : 2</div></div>
+      <div style="color:#888780">=</div>
+      <div style="text-align:center"><div style="font-size:10px;color:#5F5E5A">입자수비</div><div style="font-weight:500;color:#185FA5">2 : 1 : 2</div></div>
+      <div style="color:#888780">=</div>
+      <div style="text-align:center"><div style="font-size:10px;color:#5F5E5A">계수비</div><div style="font-weight:500;color:#185FA5">2 : 1 : 2</div></div>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#5F5E5A;text-align:center">같은 온도·압력에서 기체는 같은 부피 속에 같은 수의 입자가 들어있어요.</div>`;
+}
+
+function showMsg(id,txt,cls){const el=document.getElementById(id);el.textContent=txt;el.className='msg '+cls;}
+function go(from,to){
+  const f=document.getElementById(from),t=document.getElementById(to);
+  f.classList.remove('visible');f.classList.add('hidden');
+  setTimeout(()=>{t.classList.remove('hidden');t.classList.add('visible');},380);
+}
+</script>
+</body>
+</html>
